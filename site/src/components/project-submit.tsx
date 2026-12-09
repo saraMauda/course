@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { confetti } from '@/lib/confetti';
 import { projectItems } from '@/lib/project-items';
 
 const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
@@ -86,6 +87,7 @@ export function ProjectSubmit({ n }: { n: number }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const btn = (e.nativeEvent as SubmitEvent).submitter?.getBoundingClientRect();
     setError('');
     for (const it of project.items) {
       const text = (texts[it.key] ?? '').trim();
@@ -136,6 +138,7 @@ export function ProjectSubmit({ n }: { n: number }) {
         .single();
       if (error) throw error;
       setDone(true);
+      confetti(btn && { x: btn.left + btn.width / 2, y: btn.top + btn.height / 2 });
       setFiles({});
       setState({ s: 'ready', userId, submission: data as Submission, checks });
     } catch (err) {
@@ -226,7 +229,7 @@ export function ProjectSubmit({ n }: { n: number }) {
         )}
         {done && (
           <p role="status" className="text-sm text-green-600">
-            ההגשה נשמרה.
+            ההגשה נשמרה! כל הכבוד 🎉
           </p>
         )}
         {busy && step && (

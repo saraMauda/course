@@ -61,7 +61,7 @@ export default async function AdminPage() {
           label="הגשות לבדיקה"
           value={String(totalPending)}
           tone={totalPending ? 'warn' : undefined}
-          href={totalPending ? '/admin/submissions?show=pending' : undefined}
+          href={totalPending ? '/admin/submissions?assignment=all' : undefined}
         />
         <Stat
           label="השיעור הבא"

@@ -32,20 +32,23 @@ export default async function SubmissionsPage({
   }
 
   const { assignment: param, show, student: studentParam } = await searchParams;
-  const onlyPending = show === 'pending';
+  const allPending = param === 'all';
+  const onlyPending = show === 'pending' || allPending;
   const studentFilter = studentParam && UUID.test(studentParam) ? studentParam : undefined;
   // default: the first assignment that has something waiting for review
   const firstPending = (assignments ?? []).find((a) => (pendingBy.get(a.id) ?? 0) > 0)?.id;
-  const assignmentId = Number(param) || firstPending || assignments?.[0]?.id;
+  const assignmentId = allPending ? undefined : Number(param) || firstPending || assignments?.[0]?.id;
   const current = assignments?.find((a) => a.id === assignmentId);
 
-  let query = assignmentId
-    ? supabase
-        .from('submissions')
-        .select('id, student_id, repo_url, screenshot_path, file_path, items, notes, submitted_at, grade, feedback, graded_at')
-        .eq('assignment_id', assignmentId)
-        .order('submitted_at')
-    : null;
+  let query =
+    assignmentId || allPending
+      ? supabase
+          .from('submissions')
+          .select('id, assignment_id, student_id, repo_url, screenshot_path, file_path, items, notes, submitted_at, grade, feedback, graded_at')
+          .order('assignment_id')
+          .order('submitted_at')
+      : null;
+  if (query && assignmentId) query = query.eq('assignment_id', assignmentId);
   if (query && onlyPending) query = query.is('graded_at', null);
   if (query && studentFilter) query = query.eq('student_id', studentFilter);
   const { data: subs } = query ? await query : { data: [] };
@@ -59,9 +62,9 @@ export default async function SubmissionsPage({
     const { data } = await supabase.storage.from('submissions').createSignedUrls(paths, 3600);
     for (const d of data ?? []) if (d.path && d.signedUrl) signed.set(d.path, d.signedUrl);
   }
-  const project = Object.values(projectItems).find((p) => p.assignmentId === assignmentId);
+  const projectOf = (id: number) => Object.values(projectItems).find((p) => p.assignmentId === id);
   const checksBy = new Map<number, Record<string, boolean>>();
-  if (project && subs?.length) {
+  if (subs?.some((s) => projectOf(s.assignment_id))) {
     const { data } = await supabase
       .from('submission_checks')
       .select('submission_id, item_key, ok')
@@ -74,7 +77,9 @@ export default async function SubmissionsPage({
   const submittedHere = new Set((all ?? []).filter((s) => s.assignment_id === assignmentId).map((s) => s.student_id));
   const missing = (students ?? []).filter((s) => s.approved && !submittedHere.has(s.id));
 
-  const tab = (extra: string) => `/admin/submissions?assignment=${assignmentId}${extra}`;
+  const tab = (extra: string) => `/admin/submissions?assignment=${assignmentId ?? ''}${extra}`;
+  const totalPending = [...pendingBy.values()].reduce((a, b) => a + b, 0);
+  const titleOf = (id: number) => assignments?.find((a) => a.id === id)?.title ?? `משימה ${id}`;
   const chip = 'rounded-lg border px-3 py-1 text-sm';
 
   return (
@@ -82,6 +87,13 @@ export default async function SubmissionsPage({
       <h1 className="text-2xl font-bold">בדיקת הגשות</h1>
 
       <nav className="flex flex-wrap gap-1.5" aria-label="בחירת משימה">
+        <Link
+          href="/admin/submissions?assignment=all"
+          className={`${chip} ${allPending ? 'border-fd-primary bg-fd-primary text-fd-primary-foreground' : 'hover:bg-fd-accent'}`}
+        >
+          כל מה שלא נבדק
+          {totalPending > 0 && <span className="ms-1.5 rounded-full bg-amber-500 px-1.5 text-xs text-white">{totalPending}</span>}
+        </Link>
         {(assignments ?? []).map((a) => {
           const pending = pendingBy.get(a.id) ?? 0;
           return (
@@ -100,9 +112,11 @@ export default async function SubmissionsPage({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">
-          {current?.title ?? 'אין משימות'} · {submittedBy.get(assignmentId ?? 0) ?? 0} הגשות
+          {allPending
+            ? `כל ההגשות שממתינות לבדיקה · ${subs?.length ?? 0}`
+            : `${current?.title ?? 'אין משימות'} · ${submittedBy.get(assignmentId ?? 0) ?? 0} הגשות`}
         </h2>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className={`flex flex-wrap items-center gap-1.5 ${allPending ? 'hidden' : ''}`}>
           <Link href={tab('')} className={`${chip} ${!onlyPending ? 'bg-fd-accent' : 'hover:bg-fd-accent'}`}>
             הכול
           </Link>
@@ -120,12 +134,20 @@ export default async function SubmissionsPage({
       <ul className="space-y-4">
         {(subs ?? []).map((s) => {
           const itemPaths = Object.values((s.items ?? {}) as StoredItems).map((i) => i.path);
+          const project = projectOf(s.assignment_id);
           return (
             <li key={s.id} id={`s${s.id}`} className="space-y-3 rounded-xl border p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Link href={`/admin/students/${s.student_id}`} className="font-semibold hover:underline">
-                  {nameOf(s.student_id)}
-                </Link>
+                <div>
+                  <Link href={`/admin/students/${s.student_id}`} className="font-semibold hover:underline">
+                    {nameOf(s.student_id)}
+                  </Link>
+                  {allPending && (
+                    <Link href={`/admin/submissions?assignment=${s.assignment_id}`} className="ms-2 text-sm text-fd-muted-foreground hover:underline">
+                      · {titleOf(s.assignment_id)}
+                    </Link>
+                  )}
+                </div>
                 <span className="text-sm text-fd-muted-foreground">
                   {new Date(s.submitted_at).toLocaleString('he-IL')} · {s.graded_at ? `נבדק, ציון ${s.grade}` : 'ממתין לבדיקה'}
                 </span>
@@ -181,7 +203,7 @@ export default async function SubmissionsPage({
         })}
         {!subs?.length && (
           <li className="rounded-xl border p-4 text-fd-muted-foreground">
-            {onlyPending || studentFilter ? 'אין הגשות שמתאימות לסינון.' : 'עדיין אין הגשות למשימה הזו.'}
+            {allPending ? 'הכול נבדק 🎉' : onlyPending || studentFilter ? 'אין הגשות שמתאימות לסינון.' : 'עדיין אין הגשות למשימה הזו.'}
           </li>
         )}
       </ul>
