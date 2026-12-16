@@ -9,6 +9,7 @@ export const TEMPLATE_VARS = [
   { key: 'תאריך_שיעור_הבא', label: 'תאריך השיעור הבא', sample: 'יום שלישי, 10 בנובמבר' },
   { key: 'משימות_חסרות', label: 'משימות שעוד לא הוגשו', sample: '- שיעורי בית 3\n- פרויקט 1' },
   { key: 'קישור', label: 'קישור לאזור האישי', sample: 'https://…/dashboard' },
+  { key: 'קישור_להכנה_למבחן', label: 'קישור לעמוד ההכנה למבחן', sample: 'https://…/docs/exam-prep' },
 ] as const;
 
 /** Placeholders about the one lesson the teacher picks for the message (the same for every student). */
@@ -100,6 +101,21 @@ export const BUILTIN_TEMPLATES: EmailTemplate[] = [
     builtin: true,
   },
   {
+    id: 'builtin:exam-prep',
+    name: 'הכנה למבחן: שיעורים 1–10',
+    subject: 'הכנה למבחן על שיעורים 1–10',
+    body:
+      'היי {{שם}},\n\nהמבחן על שיעורים 1–10 מתקרב, ובאתר הקורס יש עמוד הכנה למבחן.\n\n' +
+      'בעמוד תמצאי:\n' +
+      '- דף חזרה עם מחוון, להורדה\n' +
+      '- מבחן לדוגמה, להורדה\n' +
+      '- תוכנית למידה ב-4 שלבים וטיפים לכל חלק במבחן\n\n' +
+      'לעמוד ההכנה:\n{{קישור_להכנה_למבחן}}\n\n' +
+      'מומלץ לפתור קודם את דף החזרה לבד, ואחר כך את המבחן לדוגמה בתנאי מבחן (כשיעור, בלי חומר עזר).\n\n' +
+      'אם משהו לא ברור, אפשר לכתוב לי.\nבהצלחה!',
+    builtin: true,
+  },
+  {
     id: 'builtin:blank',
     name: 'הודעה חופשית',
     subject: '',
@@ -178,6 +194,7 @@ export function studentVars(o: {
   assignments: AssignmentLite[];
   submitted: Set<number>;
   link: string;
+  examPrepLink: string;
 }): Vars {
   const next = nextLesson(o.lessons, o.today);
   const missing = missingAssignments(o);
@@ -187,5 +204,6 @@ export function studentVars(o: {
     תאריך_שיעור_הבא: next?.held_on ? hebrewDate(next.held_on) : 'עוד לא נקבע',
     משימות_חסרות: missing.length ? missing.map((a) => `- ${a.title}`).join('\n') : 'אין, הכול הוגש',
     קישור: o.link,
+    קישור_להכנה_למבחן: o.examPrepLink,
   };
 }

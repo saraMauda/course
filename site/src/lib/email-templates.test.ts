@@ -34,7 +34,7 @@ describe('renderTemplate', () => {
     expect(unknownPlaceholders('{{שם}} {{x}} {{x}} {{y}}')).toEqual(['x', 'y']);
   });
   it('documents every variable it can fill', () => {
-    const vars = studentVars({ name: 'דנה', today: '2026-11-05', now, lessons, assignments, submitted: new Set(), link: 'L' });
+    const vars = studentVars({ name: 'דנה', today: '2026-11-05', now, lessons, assignments, submitted: new Set(), link: 'L', examPrepLink: 'E' });
     expect(Object.keys(vars).sort()).toEqual(TEMPLATE_VARS.map((v) => v.key).sort());
   });
 });
@@ -53,7 +53,7 @@ describe('studentVars', () => {
     expect(miss([1, 3])).toEqual([]);
   });
   it('falls back gracefully with no name, no next lesson and nothing missing', () => {
-    const v = studentVars({ name: ' ', today: '2026-12-01', now, lessons, assignments, submitted: new Set([1, 2, 3]), link: 'L' });
+    const v = studentVars({ name: ' ', today: '2026-12-01', now, lessons, assignments, submitted: new Set([1, 2, 3]), link: 'L', examPrepLink: 'E' });
     expect(v.שם).toBe('תלמידה');
     expect(v.שיעור_הבא).toBe('עוד לא נקבע');
     expect(v.משימות_חסרות).toBe('אין, הכול הוגש');
@@ -86,7 +86,7 @@ describe('lesson mail', () => {
     expect(lessonVars({ lesson: last, lessons: [lessons[1]], assignments: [], origin: '' }).מועד_הגשה).toBe('עוד לא נקבע');
   });
   it('fills the built-in template completely', () => {
-    const student = studentVars({ name: 'דנה', today: '2026-11-05', now, lessons, assignments, submitted: new Set(), link: 'L' });
+    const student = studentVars({ name: 'דנה', today: '2026-11-05', now, lessons, assignments, submitted: new Set(), link: 'L', examPrepLink: 'E' });
     expect(unknownPlaceholders(text)).toEqual([]);
     expect(renderTemplate(text, { ...vars(1), ...student })).not.toContain('{{');
   });
@@ -104,5 +104,18 @@ describe('weeklyDates', () => {
   it('steps a week at a time, across month ends', () => {
     expect(weeklyDates('2026-11-24', 3)).toEqual(['2026-11-24', '2026-12-01', '2026-12-08']);
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+  });
+});
+
+describe('exam-prep mail', () => {
+  const t = BUILTIN_TEMPLATES.find((x) => x.id === 'builtin:exam-prep')!;
+  it('uses only known placeholders and fills the exam-prep link', () => {
+    expect(unknownPlaceholders(t.subject + '\n' + t.body)).toEqual([]);
+    expect(lessonPlaceholders(t.subject + '\n' + t.body)).toEqual([]);
+    const vars = studentVars({ name: 'דנה', today: '2026-11-05', now, lessons, assignments, submitted: new Set(), link: 'L', examPrepLink: 'https://site.test/docs/exam-prep' });
+    expect(renderTemplate(t.body, vars)).toContain('https://site.test/docs/exam-prep');
+  });
+  it('keeps the free-text template last (the composer default)', () => {
+    expect(BUILTIN_TEMPLATES.at(-1)?.id).toBe('builtin:blank');
   });
 });

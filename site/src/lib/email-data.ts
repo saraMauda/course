@@ -28,6 +28,7 @@ export async function loadMailContext(supabase: Supabase, link: string, ids?: st
   const videoOf = new Map((videos ?? []).map((v) => [v.id, v.video_url as string | null]));
   const lessons = (lessonRows ?? []).map((l) => ({ ...l, video_url: videoOf.get(l.id) ?? null }));
 
+  const examPrepLink = new URL('/docs/exam-prep', link).href;
   const today = todayInIsrael();
   const now = new Date();
   const submittedBy = new Map<string, Set<number>>();
@@ -43,7 +44,7 @@ export async function loadMailContext(supabase: Supabase, link: string, ids?: st
       full_name: p.full_name,
       approved: p.approved,
       submitted: [...submitted],
-      vars: studentVars({ name: p.full_name, today, now, lessons, assignments: assignments ?? [], submitted, link }),
+      vars: studentVars({ name: p.full_name, today, now, lessons, assignments: assignments ?? [], submitted, link, examPrepLink }),
     };
   });
   return { students, lessons, assignments: assignments ?? [] };
